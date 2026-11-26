@@ -10,7 +10,7 @@ Claude(Claude Code 또는 Claude Desktop)에 "삼성전자 이번 달 중요 공
 
 | 영역 | 선택 | 이유 |
 |---|---|---|
-| 언어, 실행 | TypeScript, Node.js 26 | `.ts`를 빌드 없이 바로 실행한다 |
+| 언어, 실행 | TypeScript, Node.js 26, pnpm | `.ts`를 빌드 없이 바로 실행한다 |
 | MCP | `@modelcontextprotocol/sdk` 1.32, stdio | 공식 SDK. Claude가 서버를 직접 띄운다 |
 | 입력 검사 | zod 4 | SDK가 도구 입력 스키마를 zod로 받는다 |
 | zip | fflate 0.8 | DART가 회사 목록과 원문을 zip으로 준다. Node 기본 기능에 zip 해제가 없다 |
