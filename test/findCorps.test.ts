@@ -4,11 +4,11 @@ import { findCorps } from '../src/findCorps.ts';
 import type { Corp } from '../src/parseCorpCodes.ts';
 
 const CORPS: Corp[] = [
+  { corpCode: '5', corpName: '삼성전자판매', stockCode: '111111' },
   { corpCode: '1', corpName: '삼성전자서비스', stockCode: null },
   { corpCode: '2', corpName: '한국삼성전자', stockCode: null },
   { corpCode: '3', corpName: '삼성전자', stockCode: '005930' },
   { corpCode: '4', corpName: '삼성전기', stockCode: '009150' },
-  { corpCode: '5', corpName: '삼성전자판매', stockCode: '111111' },
 ];
 
 const codesOf = (corps: Corp[]): string[] => corps.map(({ corpCode }) => corpCode);

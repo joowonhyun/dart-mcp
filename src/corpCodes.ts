@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { strFromU8 } from 'fflate';
 import { fetchDartZip } from './dartClient.ts';
 import { parseCorpCodes, type Corp } from './parseCorpCodes.ts';
@@ -24,6 +24,9 @@ export const loadCorps = async (): Promise<Corp[]> => {
   }
   memo = await fetchCorps();
   mkdirSync(CACHE_DIR, { recursive: true });
-  writeFileSync(CACHE_FILE, JSON.stringify(memo));
+  // 쓰는 도중 죽어도 깨진 JSON이 남지 않도록 임시 파일에 쓴 뒤 옮긴다.
+  const tmp = new URL('corpCodes.json.tmp', CACHE_DIR);
+  writeFileSync(tmp, JSON.stringify(memo));
+  renameSync(tmp, CACHE_FILE);
   return memo;
 };

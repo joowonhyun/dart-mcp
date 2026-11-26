@@ -35,7 +35,9 @@ const recent = await call('get_disclosure', { rcept_no: items[0].rcept_no, max_c
 assert.equal(recent.isError, false, recent.text);
 assert.ok(JSON.parse(recent.text).text.length > 0);
 
-const report = JSON.parse((await call('get_disclosure', { rcept_no: SAMSUNG_ANNUAL_REPORT, offset: 20000, max_chars: 1000 })).text);
+const reportCall = await call('get_disclosure', { rcept_no: SAMSUNG_ANNUAL_REPORT, offset: 20000, max_chars: 1000 });
+assert.equal(reportCall.isError, false, reportCall.text);
+const report = JSON.parse(reportCall.text);
 assert.equal(report.nextOffset, 21000);
 assert.ok(report.totalChars > 100000);
 assert.equal(report.attachments.length, 2);

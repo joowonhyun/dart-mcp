@@ -13,7 +13,7 @@ export const readApiKey = (): string => {
 const request = async (path: string, params: Record<string, string>): Promise<Response> => {
   const url = new URL(`${BASE_URL}/${path}`);
   url.search = new URLSearchParams({ crtfc_key: readApiKey(), ...params }).toString();
-  const res = await fetch(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
   // URL에는 키가 있으므로 경로만 남긴다.
   if (!res.ok) throw new Error(`DART HTTP ${res.status} (${path})`);
   return res;
