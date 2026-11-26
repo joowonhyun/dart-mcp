@@ -30,14 +30,17 @@ Claude(Claude Code 또는 Claude Desktop)에 "삼성전자 이번 달 중요 공
 src/
   index.ts            서버 생성, 도구 3개 등록, 키 확인
   dartClient.ts       DART API 호출, 키 주입, 응답 상태 코드 확인
-  corpCodes.ts        회사 목록 zip 받기, 파일 캐시, 이름 검색
+  corpCodes.ts        회사 목록 zip 받기, 파일 캐시
+  xmlText.ts          XML 엔티티 해제 (순수)
   parseCorpCodes.ts   회사 목록 XML → 배열 (순수)
-  parseDocument.ts    공시 원문 XML → 텍스트, 길이 자르기 (순수)
+  findCorps.ts        이름 검색과 순위 (순수)
+  parseDocument.ts    공시 원문 XML → 텍스트, 구간 자르기 (순수)
   tools/
     searchCompany.ts
     listDisclosures.ts
     getDisclosure.ts
 test/                 순수 함수 테스트, 실제 응답에서 떼어 낸 샘플
+scripts/smoke.ts      실제 키로 서버를 띄워 도구 3개 호출 확인
 .env.example          DART_API_KEY=
 ```
 
