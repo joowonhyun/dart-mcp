@@ -6,7 +6,11 @@ OpenDART 공시를 Claude에서 조회하고 요약하게 해 주는 MCP 서버�
 
 Claude Code에서 `삼성전자 최근 한 달 공시 중 중요한 것 2개 골라서 요약해 줘`라고 물으면 `search_company` → `list_disclosures` → `get_disclosure` 순서로 도구를 불러 공시를 고르고 요약합니다.
 
-2026-11-27 실제 실행 기록(`claude -p`, 도구 호출 순서):
+![Claude Code 시연](docs/demo.gif)
+
+2026-11-27 화면 녹화(약 3배속, 답이 끝날 때까지 40초). 화면의 `Called dart 6 times`가 이 서버의 도구 호출입니다.
+
+같은 날 따로 돌린 실행 기록(`claude -p`, 도구 호출 순서):
 
 ```
 search_company   {"name":"삼성전자"}                       → 00126380 삼성전자 (005930)
