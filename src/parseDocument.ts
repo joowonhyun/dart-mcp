@@ -13,6 +13,7 @@ export const parseDocument = (xml: string): string =>
   decodeEntities(
     xml
       .replace(/<\?xml[^>]*>/, '')
+      .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
       .replace(/\s+/g, ' ')
       .replace(LINE_END, '\n')
       .replace(CELL_END, ' | ')

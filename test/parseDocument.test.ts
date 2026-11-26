@@ -35,3 +35,8 @@ test('원문 안의 줄바꿈은 줄을 나누지 않는다', () => {
   const xml = '<P>당사는\n  설립되었으며,\n</P>\n<TR>\n<TD>DX 부문</TD>\n<TD>TV, 모니터</TD>\n</TR>';
   assert.equal(parseDocument(xml), '당사는 설립되었으며,\nDX 부문 | TV, 모니터');
 });
+
+test('style과 script 블록은 내용까지 지운다', () => {
+  const html = '<html><head><STYLE>\n.xforms * { font-family: 돋움체;}\n</STYLE><script type="text/javascript">var a = 1;</script><title>배당</title></head><body><P>1주당 배당금 4,601원</P></body></html>';
+  assert.equal(parseDocument(html), '배당\n1주당 배당금 4,601원');
+});
