@@ -30,3 +30,8 @@ test('offset부터 maxChars만큼 자르고 다음 위치를 알려 준다', () 
 test('끝을 넘는 offset은 빈 텍스트', () => {
   assert.deepEqual(sliceText('0123', 10, 4), { text: '', totalChars: 4, nextOffset: null });
 });
+
+test('원문 안의 줄바꿈은 줄을 나누지 않는다', () => {
+  const xml = '<P>당사는\n  설립되었으며,\n</P>\n<TR>\n<TD>DX 부문</TD>\n<TD>TV, 모니터</TD>\n</TR>';
+  assert.equal(parseDocument(xml), '당사는 설립되었으며,\nDX 부문 | TV, 모니터');
+});
