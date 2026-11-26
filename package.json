@@ -1,0 +1,21 @@
+{
+  "name": "dart-mcp",
+  "version": "0.1.0",
+  "scripts": {
+    "start": "node --env-file=.env src/index.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc -p .",
+    "smoke": "node --env-file=.env scripts/smoke.ts"
+  },
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "fflate": "^0.8.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
+}
