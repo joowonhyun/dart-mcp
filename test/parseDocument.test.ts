@@ -1,0 +1,32 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseDocument, sliceText } from '../src/parseDocument.ts';
+
+const XML = `<?xml version="1.0" encoding="utf-8"?>
+<DOCUMENT xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<DOCUMENT-NAME ACODE="11011">사업보고서</DOCUMENT-NAME>
+<BODY>
+<TITLE ATOC="Y" ATOCID="3">I. 회사의 개요</TITLE>
+<P>      당사는 1969년에   설립되었으며,</P>
+<P></P>
+<TABLE><TBODY>
+<TR><TD WIDTH="10">구분</TD><TD></TD><TE ALIGN="CENTER">R&D 투자 &amp; 연구</TE></TR>
+</TBODY></TABLE>
+</BODY>
+</DOCUMENT>`;
+
+test('태그를 걷어 내고 문단과 표 줄을 한 줄씩 남긴다', () => {
+  assert.equal(
+    parseDocument(XML),
+    ['사업보고서', 'I. 회사의 개요', '당사는 1969년에 설립되었으며,', '구분 | R&D 투자 & 연구'].join('\n'),
+  );
+});
+
+test('offset부터 maxChars만큼 자르고 다음 위치를 알려 준다', () => {
+  assert.deepEqual(sliceText('0123456789', 0, 4), { text: '0123', totalChars: 10, nextOffset: 4 });
+  assert.deepEqual(sliceText('0123456789', 8, 4), { text: '89', totalChars: 10, nextOffset: null });
+});
+
+test('끝을 넘는 offset은 빈 텍스트', () => {
+  assert.deepEqual(sliceText('0123', 10, 4), { text: '', totalChars: 4, nextOffset: null });
+});
