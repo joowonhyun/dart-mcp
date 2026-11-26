@@ -1,2 +1,3 @@
+# pnpm 11이 갓 나온 @types/node 버전을 설치할 수 있게 최소 배포 기간 예외를 둔다. 모노레포 설정이 아니다.
 minimumReleaseAgeExclude:
   - '@types/node@26.6.11'
