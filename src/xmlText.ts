@@ -9,20 +9,12 @@ const NAMED_ENTITIES = {
   nbsp: ' ',
 } satisfies Record<EntityName, string>;
 
-const MAX_CODE_POINT = 0x10ffff;
-
 const isEntityName = (name: string): name is EntityName => Object.hasOwn(NAMED_ENTITIES, name);
 
-const toCodePoint = (ref: string): number =>
-  ref[1]?.toLowerCase() === 'x' ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
-
 const decodeEntity = (whole: string, ref: string): string => {
-  if (ref.startsWith('#')) {
-    const code = toCodePoint(ref);
-    return code <= MAX_CODE_POINT ? String.fromCodePoint(code) : whole;
-  }
   const name = ref.toLowerCase();
   return isEntityName(name) ? NAMED_ENTITIES[name] : whole;
 };
 
-export const decodeEntities = (text: string): string => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, decodeEntity);
+// ponytail: 숫자 엔티티(&#39;)는 회사 목록 전체와 공시 60건에서 0건이라 풀지 않는다. 나오면 여기에 추가한다.
+export const decodeEntities = (text: string): string => text.replace(/&([a-z]+);/gi, decodeEntity);
