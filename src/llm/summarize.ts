@@ -1,0 +1,120 @@
+import { z } from 'zod';
+import { generateContent, type Content, type Generate, type Part } from './gemini.ts';
+import { findUnverifiedNumbers } from './findUnverifiedNumbers.ts';
+import { REPORT_DECLARATION, REPORT_TOOL, reportSchema, toReportView, type Report, type ReportView } from './report.ts';
+import { SEARCH_COMPANY_DESCRIPTION, searchCompany, searchCompanyInput } from '../tools/searchCompany.ts';
+import { LIST_DISCLOSURES_DESCRIPTION, listDisclosures, listDisclosuresInput } from '../tools/listDisclosures.ts';
+import { GET_DISCLOSURE_DESCRIPTION, getDisclosure, getDisclosureInput } from '../tools/getDisclosure.ts';
+
+export const MAX_STEPS = 8;
+// ponytail: 무료 등급 분당 토큰 한도 때문에 본문을 8,000자씩만 준다. 유료로 바꾸면 MCP 기본값(20,000자)으로 올린다.
+const LLM_MAX_CHARS = 8000;
+
+const searchArgs = z.object(searchCompanyInput);
+const listArgs = z.object(listDisclosuresInput);
+const getArgs = z.object(getDisclosureInput);
+
+const TOOLS = {
+  search_company: {
+    description: SEARCH_COMPANY_DESCRIPTION,
+    schema: searchArgs,
+    run: (args: unknown) => searchCompany(searchArgs.parse(args)),
+  },
+  list_disclosures: {
+    description: LIST_DISCLOSURES_DESCRIPTION,
+    schema: listArgs,
+    run: (args: unknown) => listDisclosures(listArgs.parse(args)),
+  },
+  get_disclosure: {
+    description: GET_DISCLOSURE_DESCRIPTION,
+    schema: getArgs,
+    run: (args: unknown) => {
+      const parsed = getArgs.parse(args);
+      return getDisclosure({ ...parsed, max_chars: Math.min(parsed.max_chars, LLM_MAX_CHARS) });
+    },
+  },
+};
+
+const FUNCTION_DECLARATIONS = [
+  ...Object.entries(TOOLS).map(([name, { description, schema }]) => {
+    const { $schema, ...parametersJsonSchema } = z.toJSONSchema(schema, { io: 'input' });
+    return { name, description, parametersJsonSchema };
+  }),
+  REPORT_DECLARATION,
+];
+
+const buildSystemInstruction = (now: Date): string =>
+  [
+    `오늘은 ${now.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}(한국 시간)이다.`,
+    '너는 DART 공시를 요약하는 도우미다. 도구로 확인한 내용만 쓰고, 수치는 공시 본문에 있는 그대로 옮긴다.',
+    '숫자의 단위를 바꾸거나 다시 계산하지 않는다. 표에서 가져온 숫자는 표의 단위(예: 억원)를 그대로 붙인다.',
+    `확인이 끝나면 ${REPORT_TOOL}로 결과를 제출한다. 도구가 오류를 주면 그 이유를 overview에 쓴다. 한국어로 쓴다.`,
+  ].join('\n');
+
+export type ToolCallLog = { name: string; args: Record<string, unknown>; error?: string };
+export type SummaryResult = { report: ReportView; calls: ToolCallLog[]; unverifiedNumbers: string[] };
+
+const runTool = async (name: string, args: Record<string, unknown>): Promise<{ result: unknown; error?: string }> => {
+  const tool = TOOLS[name as keyof typeof TOOLS];
+  if (!tool) return { result: { error: `없는 도구입니다: ${name}` }, error: `없는 도구: ${name}` };
+  try {
+    return { result: await tool.run(args) };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return { result: { error: message }, error: message };
+  }
+};
+
+const toReadableText = ({ overview, disclosures }: Report): string =>
+  [overview, ...disclosures.flatMap(({ summary, highlights }) => [summary, ...highlights.map(({ value }) => value)])].join('\n');
+
+const toResult = (report: Report, calls: ToolCallLog[], sources: string[]): SummaryResult => ({
+  report: toReportView(report),
+  calls,
+  unverifiedNumbers: findUnverifiedNumbers(toReadableText(report), sources),
+});
+
+export const summarize = async (
+  question: string,
+  generate: Generate = generateContent,
+  now: Date = new Date(),
+): Promise<SummaryResult> => {
+  const contents: Content[] = [{ role: 'user', parts: [{ text: question }] }];
+  const calls: ToolCallLog[] = [];
+  const sources: string[] = [question];
+
+  for (let step = 0; step < MAX_STEPS; step++) {
+    const reply = await generate({
+      contents,
+      systemInstruction: { parts: [{ text: buildSystemInstruction(now) }] },
+      tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
+      // 줄글로 끝내지 않고 반드시 report_summary로 구조화된 답을 내게 한다.
+      toolConfig: { functionCallingConfig: { mode: 'ANY' } },
+    });
+    // thoughtSignature를 잃지 않도록 모델 응답을 그대로 이어 붙인다.
+    contents.push(reply);
+
+    const functionCalls = reply.parts.flatMap(({ functionCall }) => (functionCall ? [functionCall] : []));
+    if (functionCalls.length === 0) {
+      const text = reply.parts.map(({ text }) => text ?? '').join('').trim();
+      return toResult({ overview: text || '답을 만들지 못했습니다.', disclosures: [] }, calls, sources);
+    }
+
+    const responses: Part[] = [];
+    for (const { id, name, args = {} } of functionCalls) {
+      const callId = id ? { id } : {};
+      if (name === REPORT_TOOL) {
+        const parsed = reportSchema.safeParse(args);
+        if (parsed.success) return toResult(parsed.data, calls, sources);
+        responses.push({ functionResponse: { ...callId, name, response: { error: z.prettifyError(parsed.error) } } });
+        continue;
+      }
+      const { result, error } = await runTool(name, args);
+      calls.push({ name, args, ...(error ? { error } : {}) });
+      sources.push(JSON.stringify(result));
+      responses.push({ functionResponse: { ...callId, name, response: { result } } });
+    }
+    contents.push({ role: 'user', parts: responses });
+  }
+  throw new Error(`도구 호출이 ${MAX_STEPS}단계를 넘어 멈췄습니다. 질문을 좁혀 다시 물어 주세요.`);
+};
