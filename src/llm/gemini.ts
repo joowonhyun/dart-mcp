@@ -25,15 +25,34 @@ const readGeminiKey = (): string => {
   return key;
 };
 
-export const generateContent: Generate = async (req) => {
-  const res = await fetch(`${BASE_URL}/${GEMINI_MODEL}:generateContent`, {
+const BUSY_MESSAGES = {
+  429: '무료 사용 한도(분당 15회)를 넘었습니다. 1분 뒤 다시 시도하세요.',
+  503: 'Gemini 모델에 요청이 몰려 응답하지 못했습니다. 잠시 뒤 다시 시도하세요.',
+} as const;
+const RETRY_DELAY_MS = 2000;
+
+const isBusyStatus = (status: number): status is keyof typeof BUSY_MESSAGES => Object.hasOwn(BUSY_MESSAGES, status);
+
+const formatGeminiError = (status: number, message: string): string =>
+  isBusyStatus(status) ? `${BUSY_MESSAGES[status]} (Gemini ${status})` : `Gemini ${status}: ${message}`;
+
+const post = (req: GenerateRequest): Promise<Response> =>
+  fetch(`${BASE_URL}/${GEMINI_MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': readGeminiKey() },
     body: JSON.stringify(req),
     signal: AbortSignal.timeout(60_000),
   });
+
+export const generateContent: Generate = async (req) => {
+  let res = await post(req);
+  // ponytail: 503(일시 과부하)만 한 번 다시 보낸다. 429는 분 단위 한도라 바로 다시 보내도 같다.
+  if (res.status === 503) {
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    res = await post(req);
+  }
   const body = (await res.json()) as GenerateResponse & { error?: { message?: string } };
-  if (!res.ok) throw new Error(`Gemini ${res.status}: ${body.error?.message ?? res.statusText}`);
+  if (!res.ok) throw new Error(formatGeminiError(res.status, body.error?.message ?? res.statusText));
   const [candidate] = body.candidates ?? [];
   if (!candidate?.content?.parts) {
     const reason = body.promptFeedback?.blockReason ?? candidate?.finishReason ?? '알 수 없음';
