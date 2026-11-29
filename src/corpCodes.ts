@@ -23,10 +23,14 @@ export const loadCorps = async (): Promise<Corp[]> => {
     return memo;
   }
   memo = await fetchCorps();
-  mkdirSync(CACHE_DIR, { recursive: true });
-  // 쓰는 도중 죽어도 깨진 JSON이 남지 않도록 임시 파일에 쓴 뒤 옮긴다.
-  const tmp = new URL('corpCodes.json.tmp', CACHE_DIR);
-  writeFileSync(tmp, JSON.stringify(memo));
-  renameSync(tmp, CACHE_FILE);
+  try {
+    mkdirSync(CACHE_DIR, { recursive: true });
+    // 쓰는 도중 죽어도 깨진 JSON이 남지 않도록 임시 파일에 쓴 뒤 옮긴다.
+    const tmp = new URL('corpCodes.json.tmp', CACHE_DIR);
+    writeFileSync(tmp, JSON.stringify(memo));
+    renameSync(tmp, CACHE_FILE);
+  } catch {
+    // ponytail: Vercel처럼 쓰기 금지인 곳에서는 메모리에만 둔다. 콜드 스타트마다 목록을 다시 받는다.
+  }
   return memo;
 };
