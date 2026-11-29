@@ -5,7 +5,8 @@
     "start": "node --env-file=.env src/index.ts",
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc -p .",
-    "smoke": "node --env-file=.env scripts/smoke.ts"
+    "smoke": "node --env-file=.env scripts/smoke.ts",
+    "web": "node --env-file=.env src/web.ts"
   },
   "type": "module",
   "private": true,
