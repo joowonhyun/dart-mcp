@@ -41,6 +41,8 @@ body {
   font-family: 'Pretendard Variable', Pretendard, system-ui, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .layout {
@@ -173,8 +175,6 @@ button { font: inherit; cursor: pointer; }
   font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  word-break: keep-all;
-  overflow-wrap: break-word;
 }
 .figures dd.unverified {
   color: var(--warn);

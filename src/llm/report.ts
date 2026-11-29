@@ -27,7 +27,13 @@ export const reportSchema = z.object({
 });
 
 export type Report = z.infer<typeof reportSchema>;
-export type ReportView = Report & { disclosures: (Report['disclosures'][number] & { url: string })[] };
+export type ReportView = Omit<Report, 'disclosures'> & { disclosures: (Report['disclosures'][number] & { url: string })[] };
+
+// 서버 응답 계약. web/ 화면도 이 타입을 가져다 쓴다.
+export type ToolCallLog = { name: string; args: Record<string, unknown>; error?: string };
+export type SummaryResult = { report: ReportView; calls: ToolCallLog[]; unverifiedNumbers: string[] };
+export type SummarizeResponse = SummaryResult & { model: string };
+export type SummarizeError = { error: string };
 
 const { $schema, ...reportParameters } = z.toJSONSchema(reportSchema, { io: 'input' });
 

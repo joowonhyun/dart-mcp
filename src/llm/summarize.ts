@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { generateContent, type Content, type Generate, type Part } from './gemini.ts';
 import { findUnverifiedNumbers } from './findUnverifiedNumbers.ts';
-import { REPORT_DECLARATION, REPORT_TOOL, reportSchema, toReportView, type Report, type ReportView } from './report.ts';
+import {
+  REPORT_DECLARATION,
+  REPORT_TOOL,
+  reportSchema,
+  toReportView,
+  type Report,
+  type SummaryResult,
+  type ToolCallLog,
+} from './report.ts';
 import { SEARCH_COMPANY_DESCRIPTION, searchCompany, searchCompanyInput } from '../tools/searchCompany.ts';
 import { LIST_DISCLOSURES_DESCRIPTION, listDisclosures, listDisclosuresInput } from '../tools/listDisclosures.ts';
 import { GET_DISCLOSURE_DESCRIPTION, getDisclosure, getDisclosureInput } from '../tools/getDisclosure.ts';
@@ -51,8 +59,6 @@ const buildSystemInstruction = (now: Date): string =>
     `확인이 끝나면 ${REPORT_TOOL}로 결과를 제출한다. 도구가 오류를 주면 그 이유를 overview에 쓴다. 한국어로 쓴다.`,
   ].join('\n');
 
-export type ToolCallLog = { name: string; args: Record<string, unknown>; error?: string };
-export type SummaryResult = { report: ReportView; calls: ToolCallLog[]; unverifiedNumbers: string[] };
 
 const runTool = async (name: string, args: Record<string, unknown>): Promise<{ result: unknown; error?: string }> => {
   const tool = TOOLS[name as keyof typeof TOOLS];
