@@ -7,6 +7,8 @@ const h = (tag, props = {}, ...children) => {
   return el;
 };
 
+const SINGLE_COLUMN = matchMedia('(max-width: 860px)');
+
 const TOOL_LABELS = { search_company: '회사 검색', list_disclosures: '공시 목록', get_disclosure: '본문 읽기' };
 
 const formatYmd = (ymd) => `${ymd.slice(0, 4)}.${ymd.slice(4, 6)}.${ymd.slice(6, 8)}`;
@@ -67,11 +69,18 @@ const renderLoading = (seconds) => [
   ...[0, 1].map(() => h('div', { className: 'skeleton', ariaHidden: 'true' }, h('span'), h('span'), h('span'))),
 ];
 
+// 한 줄 배치에서는 결과가 입력창과 도구 호출 기록 아래에 있어 화면 밖에 생긴다.
+// 결과가 오면 위쪽에 도구 호출 기록이 늘어 결과가 밀리므로, 시작과 끝에 한 번씩 부른다.
+const revealResult = () => {
+  if (SINGLE_COLUMN.matches) $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
 const summarize = async (question) => {
   const started = Date.now();
   const tick = () => $('result').replaceChildren(...renderLoading(Math.floor((Date.now() - started) / 1000)));
   tick();
   const timer = setInterval(tick, 1000);
+  revealResult();
   $('submit').disabled = true;
   $('submit').textContent = '요약 중';
   renderTrace([]);
@@ -92,6 +101,7 @@ const summarize = async (question) => {
     clearInterval(timer);
     $('submit').disabled = false;
     $('submit').textContent = '요약하기';
+    revealResult();
   }
 };
 

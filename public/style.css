@@ -173,7 +173,8 @@ button { font: inherit; cursor: pointer; }
   font-size: 17px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 .figures dd.unverified {
   color: var(--warn);
