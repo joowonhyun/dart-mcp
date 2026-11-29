@@ -53,7 +53,9 @@ MCP 서버는 LLM을 Claude에 맡기지만, `pnpm web`은 Gemini API(무료 등
 ![웹 페이지 화면](docs/web.png)
 
 - **구조화된 답:** 모델은 마지막에 `report_summary` 도구로 공시별 제목, 접수일, 핵심 수치(항목과 값)를 제출합니다. `functionCallingConfig.mode`를 `ANY`로 두어 줄글로 끝내지 못하게 했고, 인자가 zod 스키마에 안 맞으면 오류를 돌려줘 다시 받습니다. 원문 링크는 모델이 쓰지 않고 접수번호로 서버가 만듭니다.
-- **화면:** 프레임워크 없이 HTML, CSS, JS로 만들었습니다. 공시마다 카드로 보여 주고, 원문 대조 결과와 도구 호출 기록을 같이 띄웁니다. 모델 출력은 `textContent`로만 넣습니다.
+- **화면:** `web/`에 React 19와 TypeScript, Vite로 만들었습니다. 응답 타입(`SummarizeResponse`)은 서버의 `src/llm/report.ts` 하나를 화면도 같이 가져다 써서, 서버 응답 모양이 바뀌면 화면 타입체크가 먼저 깨집니다.
+- **화면 코드 나눔:** API 호출(`api/`), 상태와 부수효과(`hooks/`), 응답을 화면용 값으로 바꾸는 순수 함수(`mappers.ts`), 그리기만 하는 컴포넌트(`components/`)로 나눴습니다. 대기, 로딩, 오류, 경고 상태를 모두 그립니다.
+- **정적 파일:** 빌드 결과(`web/dist`)는 `/`와 `/assets/<이름>.<확장자>`만 돌려줍니다. 경로 탈출(`/assets/../../.env`)을 막는 테스트가 있습니다.
 
 2026-11-29 실행 결과(웹 서버 `POST /api/summarize`):
 
@@ -90,7 +92,12 @@ claude mcp add --scope user dart -- node --env-file=$(pwd)/.env $(pwd)/src/index
 
 Node.js 26에서 확인했습니다(빌드 없이 `.ts`를 직접 실행합니다).
 
-웹 페이지 버전은 [AI Studio](https://aistudio.google.com/apikey)에서 받은 키를 `.env`의 `GEMINI_API_KEY`에 넣고 `pnpm web`으로 실행합니다.
+웹 페이지 버전은 [AI Studio](https://aistudio.google.com/apikey)에서 받은 키를 `.env`의 `GEMINI_API_KEY`에 넣고 실행합니다.
+
+```bash
+pnpm web:build && pnpm web   # http://127.0.0.1:3000
+pnpm web:dev                 # 화면 개발용 Vite 서버. API는 pnpm web(3000)으로 넘깁니다
+```
 
 ## 설계 판단
 

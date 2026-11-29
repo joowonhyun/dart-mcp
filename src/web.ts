@@ -3,19 +3,13 @@ import { readFile } from 'node:fs/promises';
 import { readApiKey } from './dartClient.ts';
 import { summarize } from './llm/summarize.ts';
 import { GEMINI_MODEL } from './llm/gemini.ts';
+import type { SummarizeError, SummarizeResponse } from './llm/report.ts';
+import { resolveStaticFile } from './resolveStaticFile.ts';
 
 const HOST = '127.0.0.1'; // DART 키와 Gemini 키로 도는 서버라 외부에 열지 않는다.
 const PORT = 3000;
 const MAX_BODY = 4096;
-const PUBLIC_DIR = new URL('../public/', import.meta.url);
-const STATIC_FILES = {
-  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
-  '/style.css': { file: 'style.css', type: 'text/css; charset=utf-8' },
-  '/app.js': { file: 'app.js', type: 'text/javascript; charset=utf-8' },
-} as const;
-
-const isStaticPath = (url: string | undefined): url is keyof typeof STATIC_FILES =>
-  url !== undefined && Object.hasOwn(STATIC_FILES, url);
+const DIST_DIR = new URL('../web/dist/', import.meta.url);
 
 readApiKey();
 
@@ -39,9 +33,13 @@ createServer(async (req, res) => {
     res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(data));
   };
 
-  if (req.method === 'GET' && isStaticPath(req.url)) {
-    const { file, type } = STATIC_FILES[req.url];
-    res.writeHead(200, { 'content-type': type }).end(await readFile(new URL(file, PUBLIC_DIR)));
+  const staticFile = req.method === 'GET' ? resolveStaticFile(req.url) : null;
+  if (staticFile) {
+    try {
+      res.writeHead(200, { 'content-type': staticFile.type }).end(await readFile(new URL(staticFile.file, DIST_DIR)));
+    } catch {
+      sendJson(404, { error: `${staticFile.file}이 없습니다. pnpm web:build로 화면을 먼저 빌드하세요.` } satisfies SummarizeError);
+    }
     return;
   }
   if (req.method !== 'POST' || req.url !== '/api/summarize') {
@@ -57,7 +55,7 @@ createServer(async (req, res) => {
     return;
   }
   try {
-    sendJson(200, { ...(await summarize(question)), model: GEMINI_MODEL });
+    sendJson(200, { ...(await summarize(question)), model: GEMINI_MODEL } satisfies SummarizeResponse);
   } catch (e) {
     sendJson(502, { error: e instanceof Error ? e.message : String(e) });
   }
