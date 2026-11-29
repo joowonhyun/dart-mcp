@@ -52,14 +52,4 @@ assert.match(empty.text, /DART 013/);
 
 await client.close();
 
-console.log(
-  JSON.stringify({
-    corps: corps.slice(0, 3),
-    recentCount: total_count,
-    firstItem: items[0],
-    recentPreview: JSON.parse(recent.text).text.slice(0, 120),
-    report: { totalChars: report.totalChars, nextOffset: report.nextOffset, attachments: report.attachments, url: report.url },
-    badDoc: badDoc.text,
-    empty: empty.text,
-  }, null, 2),
-);
+console.log('smoke ok');
