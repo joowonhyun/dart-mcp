@@ -16,5 +16,5 @@ const decodeEntity = (whole: string, ref: string): string => {
   return isEntityName(name) ? NAMED_ENTITIES[name] : whole;
 };
 
-// ponytail: 숫자 엔티티(&#39;)는 회사 목록 전체와 공시 60건에서 0건이라 풀지 않는다. 나오면 여기에 추가한다.
+// 숫자 엔티티(&#39;)는 회사 목록 전체와 공시 60건에서 한 번도 나오지 않아 풀지 않는다.
 export const decodeEntities = (text: string): string => text.replace(/&([a-z]+);/gi, decodeEntity);

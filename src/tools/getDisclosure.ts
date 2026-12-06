@@ -17,7 +17,6 @@ export const getDisclosureInput = {
   max_chars: z.number().int().min(1000).max(50000).default(20000).describe('한 번에 읽을 글자 수'),
 };
 
-// ponytail: offset마다 원문을 다시 받는다. 긴 보고서를 여러 번 읽어 느리면 rcept_no별 텍스트 캐시를 둔다.
 export const getDisclosure = async ({ rcept_no, offset, max_chars }: GetArgs) => {
   const files = await fetchDartZip('document.xml', { rcept_no });
   const mainName = `${rcept_no}.xml`;

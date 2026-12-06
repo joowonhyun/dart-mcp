@@ -15,7 +15,7 @@ import { LIST_DISCLOSURES_DESCRIPTION, listDisclosures, listDisclosuresInput } f
 import { GET_DISCLOSURE_DESCRIPTION, getDisclosure, getDisclosureInput } from '../tools/getDisclosure.ts';
 
 export const MAX_STEPS = 8;
-// ponytail: 무료 등급 분당 토큰 한도 때문에 본문을 8,000자씩만 준다. 유료로 바꾸면 MCP 기본값(20,000자)으로 올린다.
+// Gemini 무료 등급의 분당 토큰 한도 때문에 MCP 기본값(20,000자)보다 줄여 8,000자씩만 준다.
 const LLM_MAX_CHARS = 8000;
 
 const searchArgs = z.object(searchCompanyInput);

@@ -46,7 +46,7 @@ const post = (req: GenerateRequest): Promise<Response> =>
 
 export const generateContent: Generate = async (req) => {
   let res = await post(req);
-  // ponytail: 503(일시 과부하)만 한 번 다시 보낸다. 429는 분 단위 한도라 바로 다시 보내도 같다.
+  // 503(일시 과부하)만 한 번 다시 보낸다. 429는 분 단위 한도라 바로 다시 보내도 같다.
   if (res.status === 503) {
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     res = await post(req);
