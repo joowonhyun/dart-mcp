@@ -31,7 +31,13 @@ export type ReportView = Omit<Report, 'disclosures'> & { disclosures: (Report['d
 
 // 서버 응답 계약. web/ 화면도 이 타입을 가져다 쓴다.
 export type ToolCallLog = { name: string; args: Record<string, unknown>; error?: string };
-export type SummaryResult = { report: ReportView; calls: ToolCallLog[]; unverifiedNumbers: string[] };
+export type UnmatchedHighlight = { rcept_no: string; label: string; value: string };
+export type SummaryResult = {
+  report: ReportView;
+  calls: ToolCallLog[];
+  unverifiedNumbers: string[];
+  unmatchedHighlights: UnmatchedHighlight[];
+};
 export type SummarizeResponse = SummaryResult & { model: string };
 export type SummarizeError = { error: string };
 

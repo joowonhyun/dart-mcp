@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { generateContent, type Content, type Generate, type Part } from './gemini.ts';
+import { findUnmatchedHighlights, type DisclosureText } from './findUnmatchedHighlights.ts';
 import { findUnverifiedNumbers } from './findUnverifiedNumbers.ts';
 import {
   REPORT_DECLARATION,
@@ -74,10 +75,20 @@ const runTool = async (name: string, args: Record<string, unknown>): Promise<{ r
 const toReadableText = ({ overview, disclosures }: Report): string =>
   [overview, ...disclosures.flatMap(({ summary, highlights }) => [summary, ...highlights.map(({ value }) => value)])].join('\n');
 
-const toResult = (report: Report, calls: ToolCallLog[], sources: string[]): SummaryResult => ({
+const disclosureResultSchema = z.object({ text: z.string() });
+
+// 오류로 끝난 호출과 다른 도구의 결과는 본문이 아니므로 null이다.
+const parseDisclosureText = (name: string, args: Record<string, unknown>, result: unknown): DisclosureText | null => {
+  if (name !== 'get_disclosure' || typeof args.rcept_no !== 'string') return null;
+  const parsed = disclosureResultSchema.safeParse(result);
+  return parsed.success ? { rcept_no: args.rcept_no, text: parsed.data.text } : null;
+};
+
+const toResult = (report: Report, calls: ToolCallLog[], sources: string[], texts: DisclosureText[]): SummaryResult => ({
   report: toReportView(report),
   calls,
   unverifiedNumbers: findUnverifiedNumbers(toReadableText(report), sources),
+  unmatchedHighlights: findUnmatchedHighlights(report.disclosures, texts),
 });
 
 export const summarize = async (
@@ -88,6 +99,7 @@ export const summarize = async (
   const contents: Content[] = [{ role: 'user', parts: [{ text: question }] }];
   const calls: ToolCallLog[] = [];
   const sources: string[] = [question];
+  const texts: DisclosureText[] = [];
 
   for (let step = 0; step < MAX_STEPS; step++) {
     const reply = await generate({
@@ -103,7 +115,7 @@ export const summarize = async (
     const functionCalls = reply.parts.flatMap(({ functionCall }) => (functionCall ? [functionCall] : []));
     if (functionCalls.length === 0) {
       const text = reply.parts.map(({ text }) => text ?? '').join('').trim();
-      return toResult({ overview: text || '답을 만들지 못했습니다.', disclosures: [] }, calls, sources);
+      return toResult({ overview: text || '답을 만들지 못했습니다.', disclosures: [] }, calls, sources, texts);
     }
 
     const responses: Part[] = [];
@@ -111,13 +123,15 @@ export const summarize = async (
       const callId = id ? { id } : {};
       if (name === REPORT_TOOL) {
         const parsed = reportSchema.safeParse(args);
-        if (parsed.success) return toResult(parsed.data, calls, sources);
+        if (parsed.success) return toResult(parsed.data, calls, sources, texts);
         responses.push({ functionResponse: { ...callId, name, response: { error: z.prettifyError(parsed.error) } } });
         continue;
       }
       const { result, error } = await runTool(name, args);
       calls.push({ name, args, ...(error ? { error } : {}) });
       sources.push(JSON.stringify(result));
+      const text = parseDisclosureText(name, args, result);
+      if (text) texts.push(text);
       responses.push({ functionResponse: { ...callId, name, response: { result } } });
     }
     contents.push({ role: 'user', parts: responses });
