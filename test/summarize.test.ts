@@ -39,6 +39,7 @@ test('도구 호출 뒤 report_summary가 오면 멈추고, 모델 응답과 함
   assert.deepEqual(result.calls, [{ name: 'no_such_tool', args: { a: 1 }, error: '없는 도구: no_such_tool' }]);
   // 9,999는 어떤 도구 결과에도 없다. 접수번호와 날짜는 검사 대상이 아니다.
   assert.deepEqual(result.unverifiedNumbers, ['9,999']);
+  assert.deepEqual(result.unmatchedHighlights, [{ rcept_no: '20261029000539', label: '처분예정금액', value: '9,999원' }]);
   assert.equal(requests[0]!.toolConfig?.functionCallingConfig.mode, 'ANY');
   const [, modelTurn, toolTurn] = requests[1]!.contents;
   assert.deepEqual(modelTurn, callUnknownTool); // thoughtSignature까지 그대로

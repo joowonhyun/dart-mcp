@@ -1,4 +1,4 @@
-import type { ReportView, ToolCallLog } from '../../src/llm/report.ts';
+import type { SummarizeResponse, ToolCallLog } from '../../src/llm/report.ts';
 import { TOOL_LABELS } from './constants.ts';
 
 export type TraceItem = { key: string; label: string; detail: string; error: string | null };
@@ -37,7 +37,9 @@ export const toTraceItems = (calls: ToolCallLog[]): TraceItem[] =>
     error: call.error ? `오류: ${call.error}` : null,
   }));
 
-export const toDisclosureCards = (report: ReportView, unverifiedNumbers: string[]): DisclosureCardView[] =>
+type CheckedReport = Pick<SummarizeResponse, 'report' | 'unverifiedNumbers' | 'unmatchedHighlights'>;
+
+export const toDisclosureCards = ({ report, unverifiedNumbers, unmatchedHighlights }: CheckedReport): DisclosureCardView[] =>
   report.disclosures.map((d) => ({
     key: d.rcept_no,
     title: d.title,
@@ -45,25 +47,38 @@ export const toDisclosureCards = (report: ReportView, unverifiedNumbers: string[
     dateLabel: d.date.replaceAll('-', '.'),
     summary: d.summary,
     url: d.url,
-    highlights: d.highlights.map(({ label, value }) => toHighlightView(label, value, unverifiedNumbers)),
+    highlights: d.highlights.map(({ label, value }) => {
+      const isUnmatched = unmatchedHighlights.some((u) => u.rcept_no === d.rcept_no && u.label === label && u.value === value);
+      return toHighlightView(label, value, resolveHint(value, unverifiedNumbers, isUnmatched));
+    }),
   }));
 
 const UNVERIFIED_HINT = '원문에서 찾지 못한 숫자가 있습니다';
+const UNMATCHED_HINT = '원문에서 이 항목의 값인지 확인하지 못했습니다';
 
-const toHighlightView = (label: string, value: string, unverifiedNumbers: string[]): HighlightView => {
-  if (!unverifiedNumbers.some((number) => value.includes(number))) return { label, value };
-  return { label, value, className: 'unverified', hint: UNVERIFIED_HINT };
+const resolveHint = (value: string, unverifiedNumbers: string[], isUnmatched: boolean): string | null => {
+  if (unverifiedNumbers.some((number) => value.includes(number))) return UNVERIFIED_HINT;
+  return isUnmatched ? UNMATCHED_HINT : null;
 };
 
-export const toCheckView = (report: ReportView, unverifiedNumbers: string[]): CheckView | null => {
+const toHighlightView = (label: string, value: string, hint: string | null): HighlightView =>
+  hint ? { label, value, className: 'unverified', hint } : { label, value };
+
+export const toCheckView = ({ report, unverifiedNumbers, unmatchedHighlights }: CheckedReport): CheckView | null => {
   if (report.disclosures.length === 0) return null;
-  if (unverifiedNumbers.length === 0) {
-    return { tone: 'ok', title: '원문 대조 통과', message: '요약에 나온 숫자를 모두 공시 원문에서 찾았습니다.' };
+  if (unverifiedNumbers.length === 0 && unmatchedHighlights.length === 0) {
+    return { tone: 'ok', title: '원문 대조 통과', message: '요약의 숫자를 공시 원문에서 찾았고, 핵심 수치는 항목명도 맞춰 봤습니다.' };
   }
+  const problems = [
+    ...(unverifiedNumbers.length > 0 ? [`원문에서 찾지 못한 숫자: ${unverifiedNumbers.join(', ')}.`] : []),
+    ...(unmatchedHighlights.length > 0
+      ? [`항목명과 짝을 확인하지 못한 값: ${unmatchedHighlights.map(({ label, value }) => `${label} ${value}`).join(', ')}.`]
+      : []),
+  ];
   return {
     tone: 'warn',
-    title: '원문에서 찾지 못한 숫자',
-    message: `${unverifiedNumbers.join(', ')}. 아래에 표시한 값은 원문 링크에서 확인하세요.`,
+    title: '원문 확인 필요',
+    message: `${problems.join(' ')} 아래에 표시한 값은 원문 링크에서 확인하세요.`,
   };
 };
 

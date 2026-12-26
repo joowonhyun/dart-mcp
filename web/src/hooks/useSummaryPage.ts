@@ -24,12 +24,11 @@ const resolveResultView = (state: SummarizeState, elapsedSeconds: number): Resul
   if (state.status === 'idle') return { kind: 'empty' };
   if (state.status === 'loading') return { kind: 'loading', note: formatLoadingNote(elapsedSeconds) };
   if (state.status === 'error') return { kind: 'error', message: state.message };
-  const { report, unverifiedNumbers } = state.data;
   return {
     kind: 'report',
-    overview: report.overview,
-    check: toCheckView(report, unverifiedNumbers),
-    cards: toDisclosureCards(report, unverifiedNumbers),
+    overview: state.data.report.overview,
+    check: toCheckView(state.data),
+    cards: toDisclosureCards(state.data),
   };
 };
 
