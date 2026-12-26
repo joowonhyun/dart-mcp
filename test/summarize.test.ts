@@ -28,7 +28,8 @@ const submitReport = (args: unknown): Content => ({
 
 test('도구 호출 뒤 report_summary가 오면 멈추고, 모델 응답과 함수 결과를 이어 보낸다', async () => {
   const requests: GenerateRequest[] = [];
-  const replies = [callUnknownTool, submitReport(REPORT)];
+  // 9,999가 원문 대조에 걸려 한 번 돌아오므로 같은 답을 두 번 낸다.
+  const replies = [callUnknownTool, submitReport(REPORT), submitReport(REPORT)];
   const result = await summarize('질문', async (req) => {
     requests.push(structuredClone(req));
     return replies[requests.length - 1]!;
@@ -51,7 +52,7 @@ test('도구 호출 뒤 report_summary가 오면 멈추고, 모델 응답과 함
 
 test('report_summary 인자가 스키마에 안 맞으면 오류를 돌려주고 다시 받는다', async () => {
   const requests: GenerateRequest[] = [];
-  const replies = [submitReport({ overview: '', disclosures: [] }), submitReport(REPORT)];
+  const replies = [submitReport({ overview: '', disclosures: [] }), submitReport(REPORT), submitReport(REPORT)];
   const result = await summarize('질문', async (req) => {
     requests.push(structuredClone(req));
     return replies[requests.length - 1]!;
@@ -62,6 +63,46 @@ test('report_summary 인자가 스키마에 안 맞으면 오류를 돌려주고
   const response = toolTurn.parts[0]!.functionResponse as { name: string; response: { error: string } };
   assert.equal(response.name, 'report_summary');
   assert.match(response.response.error, /overview/);
+});
+
+const buildReport = (highlights: { label: string; value: string }[]) => ({
+  ...REPORT,
+  disclosures: [{ ...REPORT.disclosures[0]!, highlights }],
+});
+const FIXED = buildReport([{ label: '처분목적', value: '임직원 지급' }]);
+
+const runReplies = async (replies: (Content | Error)[]) => {
+  const requests: GenerateRequest[] = [];
+  const result = await summarize('질문', async (req) => {
+    requests.push(structuredClone(req));
+    const reply = replies[requests.length - 1]!;
+    if (reply instanceof Error) throw reply;
+    return reply;
+  }, NOW);
+  return { result, requests };
+};
+
+test('원문 대조에 걸리면 걸린 값을 알려 주며 돌려보내고, 고친 답을 쓴다', async () => {
+  const { result, requests } = await runReplies([submitReport(REPORT), submitReport(FIXED)]);
+  assert.equal(requests.length, 2);
+  const { response } = requests[1]!.contents[2]!.parts[0]!.functionResponse as { response: { error: string } };
+  assert.match(response.error, /"처분예정금액" = "9,999원"/);
+  assert.deepEqual(result.report.disclosures[0]!.highlights, FIXED.disclosures[0]!.highlights);
+  assert.deepEqual(result.unmatchedHighlights, []);
+});
+
+test('걸리지 않으면 돌려보내지 않는다', async () => {
+  assert.equal((await runReplies([submitReport(FIXED)])).requests.length, 1);
+});
+
+test('걸린 항목을 지운 답은 받지 않고 첫 답을 경고와 함께 쓴다', async () => {
+  const { result } = await runReplies([submitReport(REPORT), submitReport(buildReport([]))]);
+  assert.deepEqual(result.unverifiedNumbers, ['9,999']);
+});
+
+test('재확인 요청이 실패하면 첫 답을 경고와 함께 쓴다', async () => {
+  const { result } = await runReplies([submitReport(REPORT), new Error('Gemini 429')]);
+  assert.deepEqual(result.unverifiedNumbers, ['9,999']);
 });
 
 test('도구 선언은 MCP 도구 3개와 report_summary이고 $schema를 뺀다', async () => {

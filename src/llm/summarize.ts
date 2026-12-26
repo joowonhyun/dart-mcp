@@ -11,6 +11,7 @@ import {
   type SummaryResult,
   type ToolCallLog,
 } from './report.ts';
+import { formatReviewRequest, resolveBetterResult } from './reviewReport.ts';
 import { SEARCH_COMPANY_DESCRIPTION, searchCompany, searchCompanyInput } from '../tools/searchCompany.ts';
 import { LIST_DISCLOSURES_DESCRIPTION, listDisclosures, listDisclosuresInput } from '../tools/listDisclosures.ts';
 import { GET_DISCLOSURE_DESCRIPTION, getDisclosure, getDisclosureInput } from '../tools/getDisclosure.ts';
@@ -101,19 +102,30 @@ export const summarize = async (
   const sources: string[] = [question];
   const texts: DisclosureText[] = [];
 
+  // 원문 대조에 걸려 한 번 돌려보낸 답. 다시 받지 못하면 이 답을 경고와 함께 보여 준다.
+  let draft: SummaryResult | null = null;
+
   for (let step = 0; step < MAX_STEPS; step++) {
-    const reply = await generate({
-      contents,
-      systemInstruction: { parts: [{ text: buildSystemInstruction(now) }] },
-      tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
-      // 줄글로 끝내지 않고 반드시 report_summary로 구조화된 답을 내게 한다.
-      toolConfig: { functionCallingConfig: { mode: 'ANY' } },
-    });
+    let reply: Content;
+    try {
+      reply = await generate({
+        contents,
+        systemInstruction: { parts: [{ text: buildSystemInstruction(now) }] },
+        tools: [{ functionDeclarations: FUNCTION_DECLARATIONS }],
+        // 줄글로 끝내지 않고 반드시 report_summary로 구조화된 답을 내게 한다.
+        toolConfig: { functionCallingConfig: { mode: 'ANY' } },
+      });
+    } catch (e) {
+      if (!draft) throw e;
+      console.error('재확인 요청 실패, 첫 답을 보여 준다:', e);
+      return draft;
+    }
     // thoughtSignature를 잃지 않도록 모델 응답을 그대로 이어 붙인다.
     contents.push(reply);
 
     const functionCalls = reply.parts.flatMap(({ functionCall }) => (functionCall ? [functionCall] : []));
     if (functionCalls.length === 0) {
+      if (draft) return draft;
       const text = reply.parts.map(({ text }) => text ?? '').join('').trim();
       return toResult({ overview: text || '답을 만들지 못했습니다.', disclosures: [] }, calls, sources, texts);
     }
@@ -123,8 +135,16 @@ export const summarize = async (
       const callId = id ? { id } : {};
       if (name === REPORT_TOOL) {
         const parsed = reportSchema.safeParse(args);
-        if (parsed.success) return toResult(parsed.data, calls, sources, texts);
-        responses.push({ functionResponse: { ...callId, name, response: { error: z.prettifyError(parsed.error) } } });
+        if (!parsed.success) {
+          responses.push({ functionResponse: { ...callId, name, response: { error: z.prettifyError(parsed.error) } } });
+          continue;
+        }
+        const result = toResult(parsed.data, calls, sources, texts);
+        if (draft) return resolveBetterResult(draft, result);
+        const reviewRequest = formatReviewRequest(result);
+        if (!reviewRequest) return result;
+        draft = result;
+        responses.push({ functionResponse: { ...callId, name, response: { error: reviewRequest } } });
         continue;
       }
       const { result, error } = await runTool(name, args);
@@ -136,5 +156,6 @@ export const summarize = async (
     }
     contents.push({ role: 'user', parts: responses });
   }
+  if (draft) return draft;
   throw new Error(`도구 호출이 ${MAX_STEPS}단계를 넘어 멈췄습니다. 질문을 좁혀 다시 물어 주세요.`);
 };
