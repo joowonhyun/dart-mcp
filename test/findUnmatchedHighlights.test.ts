@@ -79,6 +79,19 @@ const REAL: [string, string, string, boolean][] = [
   [SEGMENTS, 'DX 부문 매출액', '3,563,358억원', false],
   [SEGMENTS, 'DX 부문 매출액', '30.5%', false],
   [SALES, '당기실적(2026년10월) 계', '329,773대', true],
+  // 같은 행의 전기 값과 전년 값을 이번 기간 값으로 적은 답
+  [EARNINGS, '매출액(당해실적)', '1,714,995억원', false],
+  [EARNINGS, '매출액(당해실적)', '860,617억원', false],
+  [EARNINGS, '매출액(누계실적)', '2,397,686억원', false],
+  [SALES, '당기실적(2026년10월) 계', '310,048대', false],
+  // 비교 대상이라고 밝힌 값과 증감율은 뒤 칸에 있는 것이 맞다
+  [EARNINGS, '전기 매출액(당해실적)', '1,714,995억원', true],
+  [EARNINGS, '전년동기 매출액(당해실적)', '860,617억원', true],
+  [EARNINGS, '매출액(당해실적)', '1,952,532억원 (126.88%)', true],
+  [EARNINGS, '전기대비 매출액 증감율', '13.85%', true],
+  [EARNINGS, '전기차 매출액(당해실적)', '1,714,995억원', false],
+  // 뒤 칸이라도 항목명이 그 열을 가리키면 맞다
+  [SEGMENTS, 'DX 부문 비중', '30.5', true],
 ];
 for (const [text, label, value, isMatched] of REAL) {
   test(`실제 공시 ${isMatched ? '통과' : '걸림'}: ${label} = ${value}`, () =>

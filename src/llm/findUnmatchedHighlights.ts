@@ -3,7 +3,8 @@ import type { Report, UnmatchedHighlight } from './report.ts';
 export type DisclosureText = { rcept_no: string; text: string };
 type Row = string[];
 // 원문에서 숫자가 나온 자리 하나. names는 그 자리를 설명하는 행과 열의 항목명, 문장이면 그 절이다.
-type Spot = { kind: 'cell' | 'clause'; numbers: string[]; names: string[] };
+// columns는 그 칸의 열 제목이고, firstColumns는 뒤 칸일 때만 있는 첫 값 칸의 열 제목이다.
+type Spot = { kind: 'cell' | 'clause'; numbers: string[]; names: string[]; columns?: string[]; firstColumns?: string[] };
 
 // 쉼표, 소수점, 날짜 하이픈으로 이어진 숫자는 하나로 본다. 4.4가 14.4의 일부로 잡히지 않게 통째로 비교한다.
 const NUMBER = /\d+(?:[,.-]\d+)*/g;
@@ -50,8 +51,10 @@ const toSpots = (rows: Row[]): Spot[] =>
       if (!isValueCell(cell)) {
         return cell.split(CLAUSE_END).map((clause) => ({ kind: 'clause', numbers: parseNumbers(clause), names: [clause] }));
       }
-      const names = [...findRowNames(row, index), ...findColumnNames(rows, rowIndex, index)];
-      return [{ kind: 'cell', numbers: parseNumbers(cell), names }];
+      const columns = findColumnNames(rows, rowIndex, index);
+      const first = row.slice(0, index).findLastIndex((left) => !isValueCell(left)) + 1;
+      const firstColumns = first === index ? undefined : findColumnNames(rows, rowIndex, first);
+      return [{ kind: 'cell', numbers: parseNumbers(cell), names: [...findRowNames(row, index), ...columns], columns, firstColumns }];
     }),
   ).filter(({ numbers }) => numbers.length > 0);
 
@@ -67,21 +70,37 @@ const isWordInName = (word: string, name: string): boolean => {
   return letters.includes(word) || (letters.length >= 2 && word.includes(letters));
 };
 
-const countSharedWords = (words: string[], { names }: Spot): number =>
+const countSharedWords = (words: string[], names: string[]): number =>
   words.filter((word) => names.some((name) => isWordInName(word, name))).length;
 
-// 항목명과 가장 많이 겹치는 자리들에 있는 숫자. 긴 문장이 표를 밀어내지 않게 표와 문장은 따로 겨룬다.
-const findNumbersForLabel = (label: string, spots: Spot[]): Set<string> => {
-  const words = parseWords(label);
-  const numbers = (['cell', 'clause'] as const).flatMap((kind) => {
-    const scored = spots.filter((spot) => spot.kind === kind).map((spot) => ({ spot, score: countSharedWords(words, spot) }));
+// 항목명과 가장 많이 겹치는 자리들. 긴 문장이 표를 밀어내지 않게 표와 문장은 따로 겨룬다.
+const findSpotsForLabel = (words: string[], spots: Spot[]): Spot[] =>
+  (['cell', 'clause'] as const).flatMap((kind) => {
+    const scored = spots.filter((spot) => spot.kind === kind).map((spot) => ({ spot, score: countSharedWords(words, spot.names) }));
     const best = scored.reduce((max, { score }) => Math.max(max, score), 0);
-    return best === 0 ? [] : scored.filter(({ score }) => score === best).flatMap(({ spot }) => spot.numbers);
+    return best === 0 ? [] : scored.filter(({ score }) => score === best).map(({ spot }) => spot);
   });
-  return new Set(numbers);
+
+// 다른 기간이나 증감을 가리키는 말. '전기차', '전기요금', '삼성전기'의 전기는 기간이 아니다.
+const COMPARISON = /(?<!\p{L})전기(?!차|요금|자)|전년|전분기|직전|작년|이전|증감|대비|변동/u;
+
+// 공시의 표는 이번 기간 값을 첫 값 칸에 두고 전기, 전년 값을 뒤에 둔다. 뒤 칸은 항목명이 그 열을 더 가리킬 때만 맞는 자리로 본다.
+const isNamedColumn = (words: string[], { columns = [], firstColumns }: Spot): boolean =>
+  !firstColumns || countSharedWords(words, columns) > countSharedWords(words, firstColumns);
+
+const isPercentIn = (value: string, number: string): boolean => value.includes(`${number}%`);
+
+const isMatched = (label: string, value: string, spots: Spot[]): boolean => {
+  const words = parseWords(label);
+  const candidates = findSpotsForLabel(words, spots);
+  // 증감율은 원래 뒤 칸에 있다. '62,406억원 (-20.3%)'처럼 금액 옆에 붙기도 한다.
+  return parseNumbers(value).every((number) => {
+    const isAnyColumn = COMPARISON.test(label) || isPercentIn(value, number);
+    return candidates.some((spot) => spot.numbers.includes(number) && (isAnyColumn || isNamedColumn(words, spot)));
+  });
 };
 
-// ponytail: 겹친 낱말 수만 센다. 같은 행의 당기 값과 전기 값, 이름이 같은 두 표의 행은 구별하지 못한다.
+// ponytail: 겹친 낱말 수와 칸 순서만 본다. 전기 값과 전년 값을 서로 바꾼 것, 이름이 같은 두 표의 행은 구별하지 못한다.
 export const findUnmatchedHighlights = (
   disclosures: Pick<Report['disclosures'][number], 'rcept_no' | 'highlights'>[],
   texts: DisclosureText[],
@@ -89,9 +108,6 @@ export const findUnmatchedHighlights = (
   disclosures.flatMap(({ rcept_no, highlights }) => {
     const spots = texts.filter((t) => t.rcept_no === rcept_no).flatMap(({ text }) => toSpots(parseRows(text)));
     return highlights
-      .filter(({ label, value }) => {
-        const allowed = findNumbersForLabel(label, spots);
-        return !parseNumbers(value).every((number) => allowed.has(number));
-      })
+      .filter(({ label, value }) => !isMatched(label, value, spots))
       .map(({ label, value }) => ({ rcept_no, label, value }));
   });

@@ -19,8 +19,15 @@ export const buildPrefetched = ({ corpCode, corpName }: Corp, list: DisclosureLi
   ],
 });
 
+const RECENT_MONTH = /한\s*달|30\s*일|1\s*개월|[1-4]\s*주(?!당|식)|일주일|이번\s*(주|달)|오늘|어제|최근\s*공시/;
+const OTHER_PERIOD = /\d\s*(년|월|분기)|([2-9]|\d{2,})\s*개월|([5-9]|\d{2,})\s*주(?!당|식)|(두|세|석|네|넉|몇|여러)\s*달|지난\s*(달|해)|작년|올해|분기|반기|연간/;
+
+// 최근 30일 목록으로 답할 수 있는 질문인지. 모델에게 맡기면 10월 공시를 물어도 이 목록만 보고 "없다"고 답한 적이 있어 코드로 정한다.
+export const isWithinRecentMonth = (question: string): boolean => RECENT_MONTH.test(question) && !OTHER_PERIOD.test(question);
+
 // 모델이 회사 검색과 목록 조회를 부르는 왕복 두 번을 줄인다. 실패하면 null이고, 모델이 직접 조회하면서 이유를 설명한다.
 export const prefetchDisclosures = async (question: string): Promise<Prefetched | null> => {
+  if (!isWithinRecentMonth(question)) return null;
   try {
     const corp = findMentionedCorp(await loadCorps(), question);
     return corp && buildPrefetched(corp, await listDisclosures({ corp_code: corp.corpCode }));
