@@ -1,6 +1,8 @@
 const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+// 무료 한도는 모델마다 따로 센다. 주 모델의 한도가 차면 이 모델로 넘어간다.
+const FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 
 export type FunctionCall = { id?: string; name: string; args?: Record<string, unknown> };
 // 모델이 준 part는 thoughtSignature 같은 필드까지 그대로 되돌려 보내야 하므로 나머지 필드를 열어 둔다.
@@ -36,21 +38,15 @@ const isBusyStatus = (status: number): status is keyof typeof BUSY_MESSAGES => O
 const formatGeminiError = (status: number, message: string): string =>
   isBusyStatus(status) ? `${BUSY_MESSAGES[status]} (Gemini ${status})` : `Gemini ${status}: ${message}`;
 
-const post = (req: GenerateRequest): Promise<Response> =>
-  fetch(`${BASE_URL}/${GEMINI_MODEL}:generateContent`, {
+const post = (model: string, req: GenerateRequest): Promise<Response> =>
+  fetch(`${BASE_URL}/${model}:generateContent`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': readGeminiKey() },
     body: JSON.stringify(req),
     signal: AbortSignal.timeout(60_000),
   });
 
-export const generateContent: Generate = async (req) => {
-  let res = await post(req);
-  // 503(일시 과부하)만 한 번 다시 보낸다. 429는 분 단위 한도라 바로 다시 보내도 같다.
-  if (res.status === 503) {
-    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-    res = await post(req);
-  }
+const parseContent = async (res: Response): Promise<Content> => {
   const body = (await res.json()) as GenerateResponse & { error?: { message?: string } };
   if (!res.ok) throw new Error(formatGeminiError(res.status, body.error?.message ?? res.statusText));
   const [candidate] = body.candidates ?? [];
@@ -59,4 +55,23 @@ export const generateContent: Generate = async (req) => {
     throw new Error(`Gemini 응답에 내용이 없습니다 (${reason})`);
   }
   return candidate.content;
+};
+
+// 요약 요청 하나마다 새로 만든다. 한 번 예비 모델로 넘어가면 그 요청이 끝날 때까지 예비 모델을 쓴다.
+export const createGemini = (): { generate: Generate; readModel: () => string } => {
+  let model = PRIMARY_MODEL;
+  const generate: Generate = async (req) => {
+    let res = await post(model, req);
+    if (res.status === 429 && model !== FALLBACK_MODEL) {
+      model = FALLBACK_MODEL;
+      res = await post(model, req);
+    }
+    // 503은 일시 과부하라 한 번 다시 보낸다.
+    if (res.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      res = await post(model, req);
+    }
+    return parseContent(res);
+  };
+  return { generate, readModel: () => model };
 };

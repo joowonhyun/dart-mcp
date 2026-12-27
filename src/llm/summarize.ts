@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { generateContent, type Content, type Generate, type Part } from './gemini.ts';
+import type { Content, Generate, Part } from './gemini.ts';
 import { findUnmatchedHighlights, type DisclosureText } from './findUnmatchedHighlights.ts';
 import { findUnverifiedNumbers } from './findUnverifiedNumbers.ts';
 import type { Prefetched } from './prefetchDisclosures.ts';
@@ -97,7 +97,7 @@ const toResult = (report: Report, calls: ToolCallLog[], sources: string[], texts
 
 export const summarize = async (
   question: string,
-  generate: Generate = generateContent,
+  generate: Generate,
   now: Date = new Date(),
   prefetched: Prefetched | null = null,
 ): Promise<SummaryResult> => {
