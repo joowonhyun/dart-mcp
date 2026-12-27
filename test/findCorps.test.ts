@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findCorps } from '../src/findCorps.ts';
+import { findCorps, findMentionedCorp } from '../src/findCorps.ts';
 import type { Corp } from '../src/parseCorpCodes.ts';
 
 const CORPS: Corp[] = [
@@ -29,3 +29,28 @@ test('같은 순위에서는 이름이 짧은 것이 먼저이고 limit만큼 �
 test('빈 검색어는 빈 결과', () => {
   assert.deepEqual(findCorps(CORPS, '   '), []);
 });
+
+const LISTED: Corp[] = [
+  { corpCode: '10', corpName: '삼성전자', stockCode: '005930' },
+  { corpCode: '11', corpName: '대상', stockCode: '001680' },
+  { corpCode: '12', corpName: '카카오', stockCode: '035720' },
+  { corpCode: '13', corpName: '카카오뱅크', stockCode: '323410' },
+  { corpCode: '14', corpName: '미래', stockCode: null },
+  { corpCode: '15', corpName: '자강', stockCode: '000001' },
+  { corpCode: '16', corpName: '자강', stockCode: '000002' },
+];
+
+const MENTIONED: [string, string | null][] = [
+  ['삼성전자 최근 공시', '10'],
+  ['삼성전자가 낸 공시', '10'], // 조사가 붙어도 찾는다
+  ['카카오뱅크 최근 공시', '13'], // 카카오가 아니라 더 긴 이름
+  ['삼성전자 배당 대상 기간', null], // 후보가 둘이면 고르지 않는다
+  ['삼성전자랑 카카오 비교', null],
+  ['자강 최근 공시', null], // 이름이 같은 상장사가 둘
+  ['미래 계획 공시', null], // 비상장사는 보지 않는다
+  ['현대 최근 공시', null],
+];
+for (const [question, corpCode] of MENTIONED) {
+  test(`질문 속 회사: ${question} → ${corpCode}`, () =>
+    assert.equal(findMentionedCorp(LISTED, question)?.corpCode ?? null, corpCode));
+}

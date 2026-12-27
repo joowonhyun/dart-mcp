@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { generateContent, type Content, type Generate, type Part } from './gemini.ts';
 import { findUnmatchedHighlights, type DisclosureText } from './findUnmatchedHighlights.ts';
 import { findUnverifiedNumbers } from './findUnverifiedNumbers.ts';
+import type { Prefetched } from './prefetchDisclosures.ts';
 import {
   REPORT_DECLARATION,
   REPORT_TOOL,
@@ -96,10 +97,11 @@ export const summarize = async (
   question: string,
   generate: Generate = generateContent,
   now: Date = new Date(),
+  prefetched: Prefetched | null = null,
 ): Promise<SummaryResult> => {
-  const contents: Content[] = [{ role: 'user', parts: [{ text: question }] }];
-  const calls: ToolCallLog[] = [];
-  const sources: string[] = [question];
+  const sources: string[] = prefetched ? [question, prefetched.hint] : [question];
+  const contents: Content[] = [{ role: 'user', parts: sources.map((text) => ({ text })) }];
+  const calls: ToolCallLog[] = [...(prefetched?.calls ?? [])];
   const texts: DisclosureText[] = [];
 
   // 원문 대조에 걸려 한 번 돌려보낸 답. 다시 받지 못하면 이 답을 경고와 함께 보여 준다.

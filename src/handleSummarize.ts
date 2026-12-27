@@ -1,5 +1,6 @@
 import { summarize } from './llm/summarize.ts';
-import { GEMINI_MODEL } from './llm/gemini.ts';
+import { GEMINI_MODEL, generateContent } from './llm/gemini.ts';
+import { prefetchDisclosures } from './llm/prefetchDisclosures.ts';
 import type { SummarizeError, SummarizeResponse } from './llm/report.ts';
 
 export const MAX_BODY = 4096;
@@ -23,7 +24,8 @@ export const handleSummarize = async (body: string): Promise<Reply> => {
     return { status: 400, data: { error: toMessage(e) } };
   }
   try {
-    return { status: 200, data: { ...(await summarize(question)), model: GEMINI_MODEL } };
+    const result = await summarize(question, generateContent, new Date(), await prefetchDisclosures(question));
+    return { status: 200, data: { ...result, model: GEMINI_MODEL } };
   } catch (e) {
     return { status: 502, data: { error: toMessage(e) } };
   }
